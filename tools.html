@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Izzy's Toolbox</title>
+    <!-- 引入 Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- 引入 FontAwesome 图标 -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-color: #6366f1;
+            --sidebar-width: 240px;
+            --bg-light: #f3f4f6;
+        }
+        body {
+            background-color: var(--bg-light);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+        }
+
+        /* 侧边栏 */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: #1f2937;
+            color: #e5e7eb;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            padding-top: 20px;
+        }
+        .brand {
+            font-size: 1.4rem;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 25px;
+            color: #818cf8;
+            letter-spacing: 1px;
+        }
+        .nav-link {
+            color: #9ca3af;
+            padding: 12px 24px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-left: 4px solid transparent;
+            display: flex;
+            align-items: center;
+        }
+        .nav-link:hover {
+            background-color: #374151;
+            color: #fff;
+        }
+        .nav-link.active {
+            background-color: #374151;
+            color: #fff;
+            border-left-color: var(--primary-color);
+        }
+        .nav-link i {
+            width: 25px;
+            font-size: 1.1em;
+        }
+
+        /* 主内容 */
+        .main-content {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+            position: relative;
+        }
+        .tool-panel {
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            display: none; /* 默认隐藏 */
+            min-height: 100%;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        .tool-panel.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h2 { font-size: 1.5rem; margin-bottom: 1.5rem; color: #1f2937; border-bottom: 2px solid #f3f4f6; padding-bottom: 10px; }
+        textarea { font-family: 'Consolas', monospace; font-size: 0.9rem; }
+        
+        /* 色彩工具样式 */
+        .color-preview-box {
+            width: 100%;
+            height: 80px;
+            border-radius: 8px;
+            border: 2px solid #e5e7eb;
+            margin-bottom: 10px;
+            transition: background-color 0.2s;
+        }
+        .palette-item {
+            height: 60px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255,255,255,0.8);
+            font-size: 0.8rem;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+            transition: transform 0.2s;
+        }
+        .palette-item:hover { transform: scale(1.05); }
+        
+        /* Diff 样式 */
+        .diff-added { background-color: #dcfce7; color: #166534; }
+        .diff-removed { background-color: #fee2e2; color: #991b1b; text-decoration: line-through; opacity: 0.7; }
+        .diff-container { border: 1px solid #e5e7eb; padding: 15px; border-radius: 6px; background: #fafafa; min-height: 300px; white-space: pre-wrap; font-family: monospace; }
+
+        /* 水印预览 */
+        #watermarkCanvas { max-width: 100%; border: 1px dashed #ccc; background: #eee; }
+    </style>
+</head>
+<body>
+
+    <!-- 侧边栏 -->
+    <div class="sidebar">
+        <div class="brand"><i class="fas fa-toolbox me-2"></i>Izzy's Toolbox</div>
+        <nav class="nav flex-column">
+            <!-- 调整顺序，色彩工具放第一位 -->
+            <div class="nav-link active" onclick="showTool('color')"><i class="fas fa-palette"></i> 色彩 & 搭配</div>
+            <div class="nav-link" onclick="showTool('qrcode')"><i class="fas fa-qrcode"></i> 二维码生成</div>
+            <div class="nav-link" onclick="showTool('watermark')"><i class="fas fa-copyright"></i> 图片加水印</div>
+            <div class="nav-link" onclick="showTool('json')"><i class="fas fa-file-code"></i> JSON 格式化</div>
+            <div class="nav-link" onclick="showTool('encoder')"><i class="fas fa-code"></i> 编解码/转义</div>
+            <div class="nav-link" onclick="showTool('time')"><i class="fas fa-clock"></i> 时间戳转换</div>
+            <div class="nav-link" onclick="showTool('diff')"><i class="fas fa-columns"></i> 文本比对</div>
+            <div class="nav-link" onclick="showTool('pdf')"><i class="fas fa-file-pdf"></i> PDF 压缩</div>
+        </nav>
+    </div>
+
+    <!-- 主内容区 -->
+    <div class="main-content">
+
+        <!-- 1. 色彩工具 (吸管 + 搭配) -->
+        <div id="color" class="tool-panel active">
+            <h2>色彩拾取与搭配</h2>
+            
+            <div class="row g-4">
+                <!-- 左侧：拾取区 -->
+                <div class="col-md-5">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title mb-4">颜色拾取</h5>
+                            
+                            <!-- 屏幕吸管 -->
+                            <button id="btnEyeDropper" class="btn btn-primary w-100 mb-3 py-2" onclick="activateEyeDropper()">
+                                <i class="fas fa-eye-dropper me-2"></i> 吸取屏幕颜色
+                            </button>
+                            <div id="eyeDropperError" class="text-danger small mb-3" style="display:none;">
+                                * 您的浏览器不支持屏幕吸管 (需 Chrome/Edge 且使用 HTTPS 或本地环境)
+                            </div>
+
+                            <!-- 图片吸管 -->
+                            <label class="form-label text-muted">或从图片拾取：</label>
+                            <input type="file" class="form-control mb-3" accept="image/*" onchange="loadColorImage(this)">
+                            <div style="position: relative; overflow: hidden; border-radius: 6px; cursor: crosshair;">
+                                <canvas id="pickerCanvas" style="width: 100%; display: none;"></canvas>
+                                <div id="imgPlaceholder" class="text-center p-4 bg-light text-muted border border-dashed rounded">
+                                    图片预览区域
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧：结果与搭配 -->
+                <div class="col-md-7">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title mb-3">当前颜色</h5>
+                            <div class="d-flex align-items-center mb-4">
+                                <div id="currentColorBox" class="color-preview-box me-3" style="width: 80px; height: 80px; background-color: #6366f1;"></div>
+                                <div>
+                                    <div class="input-group mb-2">
+                                        <span class="input-group-text">HEX</span>
+                                        <input type="text" class="form-control" id="hexInput" value="#6366f1">
+                                        <button class="btn btn-outline-secondary" onclick="copyToClip('hexInput')"><i class="fas fa-copy"></i></button>
+                                    </div>
+                                    <div class="input-group">
+                                        <span class="input-group-text">RGB</span>
+                                        <input type="text" class="form-control" id="rgbInput" value="rgb(99, 102, 241)">
+                                        <button class="btn btn-outline-secondary" onclick="copyToClip('rgbInput')"><i class="fas fa-copy"></i></button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <h5 class="card-title mb-3">色彩搭配推荐</h5>
+                            <div id="paletteContainer">
+                                <!-- 动态生成配色 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. 二维码生成 -->
+        <div id="qrcode" class="tool-panel">
+            <h2>二维码生成</h2>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label class="form-label">输入内容 (链接或文本)</label>
+                        <textarea id="qrText" class="form-control" rows="4" placeholder="https://example.com">https://example.com</textarea>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">前景色</label>
+                            <input type="color" id="qrDark" class="form-control form-control-color w-100" value="#000000">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">背景色</label>
+                            <input type="color" id="qrLight" class="form-control form-control-color w-100" value="#ffffff">
+                        </div>
+                    </div>
+                    <button class="btn btn-primary w-100" onclick="generateQR()">生成二维码</button>
+                </div>
+                <div class="col-md-6 d-flex align-items-center justify-content-center bg-light rounded mt-3 mt-md-0">
+                    <div class="p-4 text-center">
+                        <div id="qrOutput" class="bg-white p-3 border rounded"></div>
+                        <p class="text-muted mt-2 small">右键图片另存为即可下载</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. 图片加水印 -->
+        <div id="watermark" class="tool-panel">
+            <h2>图片加水印</h2>
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="mb-3">
+                        <label class="form-label">1. 上传图片</label>
+                        <input type="file" id="wmImgInput" class="form-control" accept="image/*" onchange="initWatermark()">
+                    </div>
+                    <hr>
+                    <div class="mb-3">
+                        <label class="form-label">水印文字</label>
+                        <input type="text" id="wmText" class="form-control" value="Izzy's Toolbox" oninput="drawWatermark()">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">字体大小 (px)</label>
+                        <input type="range" id="wmSize" class="form-range" min="10" max="200" value="40" oninput="drawWatermark()">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">透明度</label>
+                        <input type="range" id="wmAlpha" class="form-range" min="0" max="1" step="0.1" value="0.5" oninput="drawWatermark()">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">颜色</label>
+                        <input type="color" id="wmColor" class="form-control form-control-color w-100" value="#ffffff" oninput="drawWatermark()">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">位置 (右下角边距)</label>
+                        <input type="range" id="wmMargin" class="form-range" min="0" max="500" value="20" oninput="drawWatermark()">
+                    </div>
+                </div>
+                <div class="col-md-8 text-center bg-dark rounded p-3" style="min-height: 400px; display:flex; align-items:center; justify-content:center; overflow:hidden;">
+                    <canvas id="watermarkCanvas"></canvas>
+                </div>
+            </div>
+            <div class="mt-3 text-end">
+                <button class="btn btn-success" onclick="downloadWatermark()"><i class="fas fa-download"></i> 下载结果图</button>
+            </div>
+        </div>
+
+        <!-- 4. JSON 格式化 -->
+        <div id="json" class="tool-panel">
+            <h2>JSON 格式化</h2>
+            <div class="mb-2">
+                <button class="btn btn-sm btn-primary" onclick="formatJSON(4)">格式化 (Pretty)</button>
+                <button class="btn btn-sm btn-outline-primary" onclick="formatJSON(0)">压缩 (Minify)</button>
+                <button class="btn btn-sm btn-outline-danger" onclick="document.getElementById('jsonInput').value=''">清空</button>
+            </div>
+            <textarea id="jsonInput" class="form-control" rows="20" placeholder="在此粘贴 JSON..."></textarea>
+        </div>
+
+        <!-- 5. 编解码 -->
+        <div id="encoder" class="tool-panel">
+            <h2>编解码 / 转义</h2>
+            <ul class="nav nav-tabs mb-3">
+                <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabUrl">URL</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabBase64">Base64</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabHtml">HTML</button></li>
+            </ul>
+            <textarea id="encInput" class="form-control mb-3" rows="5" placeholder="输入内容..."></textarea>
+            <div class="mb-3">
+                <button class="btn btn-primary me-2" onclick="runEncoder('enc')">编码 / 转义</button>
+                <button class="btn btn-secondary" onclick="runEncoder('dec')">解码 / 还原</button>
+            </div>
+            <textarea id="encOutput" class="form-control bg-light" rows="5" readonly placeholder="结果..."></textarea>
+            <!-- 隐藏的状态用于记录当前是哪个Tab -->
+            <input type="hidden" id="currentEncTab" value="url">
+        </div>
+
+        <!-- 6. 时间戳 -->
+        <div id="time" class="tool-panel">
+            <h2>时间戳转换</h2>
+            <div class="alert alert-primary d-flex justify-content-between">
+                <span>当前: <b id="nowStr"></b></span>
+                <span>Unix(秒): <b id="nowTs"></b></span>
+            </div>
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <input type="text" id="tsIn" class="form-control" placeholder="时间戳 (秒/毫秒)">
+                </div>
+                <div class="col-md-2 text-center">
+                    <button class="btn btn-outline-primary w-100" onclick="convertTime('toDate')">转日期 &rarr;</button>
+                </div>
+                <div class="col-md-5">
+                    <input type="text" id="dateIn" class="form-control" placeholder="YYYY-MM-DD HH:mm:ss">
+                </div>
+            </div>
+            <div class="row g-3 mt-1">
+                <div class="col-md-5 order-md-3">
+                    <input type="text" id="dateOut" class="form-control bg-light" readonly>
+                </div>
+                <div class="col-md-2 order-md-2 text-center">
+                     <button class="btn btn-outline-primary w-100" onclick="convertTime('toTs')">&larr; 转时间戳</button>
+                </div>
+                <div class="col-md-5 order-md-1">
+                     <input type="text" id="tsOut" class="form-control bg-light" readonly>
+                </div>
+            </div>
+        </div>
+
+        <!-- 7. 文本比对 -->
+        <div id="diff" class="tool-panel">
+            <h2>文本比对</h2>
+            <div class="row mb-3">
+                <div class="col-6"><textarea id="diffOld" class="form-control" rows="6" placeholder="原文 (Old)"></textarea></div>
+                <div class="col-6"><textarea id="diffNew" class="form-control" rows="6" placeholder="新文 (New)"></textarea></div>
+            </div>
+            <button class="btn btn-primary w-100 mb-3" onclick="doDiff()">开始比对</button>
+            <div id="diffResult" class="diff-container"></div>
+        </div>
+
+        <!-- 8. PDF -->
+        <div id="pdf" class="tool-panel">
+            <h2>PDF 压缩 (优化)</h2>
+            <div class="alert alert-info">通过重组 PDF 对象结构移除冗余元数据。仅在浏览器本地处理。</div>
+            <input type="file" id="pdfFile" class="form-control mb-3" accept="application/pdf">
+            <button id="btnPdf" class="btn btn-primary" onclick="compressPdf()">开始优化</button>
+            <div id="pdfMsg" class="mt-3"></div>
+        </div>
+
+    </div>
+
+    <!-- JS 依赖库 CDN -->
+    <!-- 1. TinyColor (颜色处理) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tinycolor/1.4.2/tinycolor.min.js"></script>
+    <!-- 2. QRCode.js (二维码) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- 3. Diff (文本比对) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsdiff/5.1.0/diff.min.js"></script>
+    <!-- 4. PDF-Lib -->
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <!-- 5. Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // === 导航切换 ===
+        function showTool(id) {
+            document.querySelectorAll('.tool-panel').forEach(el => el.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            
+            document.querySelectorAll('.nav-link').forEach(el => el.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+        }
+
+        // === 1. 色彩工具逻辑 ===
+        const pickerCanvas = document.getElementById('pickerCanvas');
+        const ctxPicker = pickerCanvas.getContext('2d');
+        
+        // 初始化颜色
+        updateColorInfo('#6366f1');
+
+        // A. 屏幕吸管 (EyeDropper API)
+        async function activateEyeDropper() {
+            if (!window.EyeDropper) {
+                document.getElementById('eyeDropperError').style.display = 'block';
+                return;
+            }
+            const eyeDropper = new EyeDropper();
+            try {
+                const result = await eyeDropper.open();
+                updateColorInfo(result.sRGBHex);
+            } catch (e) {
+                console.log('User canceled or error');
+            }
+        }
+
+        // B. 图片吸取
+        function loadColorImage(input) {
+            if (input.files && input.files[0]) {
+                const img = new Image();
+                img.onload = function() {
+                    pickerCanvas.style.display = 'block';
+                    document.getElementById('imgPlaceholder').style.display = 'none';
+                    pickerCanvas.width = img.width;
+                    pickerCanvas.height = img.height;
+                    ctxPicker.drawImage(img, 0, 0);
+                }
+                img.src = URL.createObjectURL(input.files[0]);
+            }
+        }
+
+        pickerCanvas.addEventListener('click', function(e) {
+            const rect = pickerCanvas.getBoundingClientRect();
+            const scaleX = pickerCanvas.width / rect.width;
+            const scaleY = pickerCanvas.height / rect.height;
+            const x = (e.clientX - rect.left) * scaleX;
+            const y = (e.clientY - rect.top) * scaleY;
+            const pixel = ctxPicker.getImageData(x, y, 1, 1).data;
+            const hex = tinycolor({r:pixel[0], g:pixel[1], b:pixel[2]}).toHexString();
+            updateColorInfo(hex);
+        });
+
+        // C. 更新颜色信息和配色
+        function updateColorInfo(hex) {
+            const color = tinycolor(hex);
+            const validHex = color.toHexString();
+            
+            // 更新 UI
+            document.getElementById('currentColorBox').style.backgroundColor = validHex;
+            document.getElementById('hexInput').value = validHex;
+            document.getElementById('rgbInput').value = color.toRgbString();
+
+            // 生成搭配
+            generatePalette(color);
+        }
+
+        function generatePalette(baseColor) {
+            const container = document.getElementById('paletteContainer');
+            container.innerHTML = '';
+
+            const schemes = [
+                { name: '互补色', colors: baseColor.splitcomplement() }, // tinycolor 的 splitcomplement 返回3个颜色
+                { name: '三色调', colors: baseColor.triad() },
+                { name: '类比色', colors: baseColor.analogous() },
+                { name: '单色系', colors: baseColor.monochromatic() }
+            ];
+
+            schemes.forEach(scheme => {
+                const row = document.createElement('div');
+                row.className = 'mb-3';
+                row.innerHTML = `<h6 class="text-muted small">${scheme.name}</h6><div class="d-flex gap-2"></div>`;
+                const colorsDiv = row.querySelector('div');
+                
+                scheme.colors.forEach(c => { // 取前5个防止过多
+                    const cHex = c.toHexString();
+                    const item = document.createElement('div');
+                    item.className = 'palette-item flex-fill';
+                    item.style.backgroundColor = cHex;
+                    item.innerText = cHex;
+                    item.onclick = () => {
+                         navigator.clipboard.writeText(cHex);
+                         alert('已复制: ' + cHex);
+                    };
+                    colorsDiv.appendChild(item);
+                });
+                container.appendChild(row);
+            });
+        }
+
+        function copyToClip(id) {
+            const el = document.getElementById(id);
+            el.select();
+            document.execCommand('copy');
+            // 简单的提示
+            const originalVal = el.value;
+            el.value = '已复制!';
+            setTimeout(() => el.value = originalVal, 800);
+        }
+
+        // === 2. 二维码生成 ===
+        function generateQR() {
+            const text = document.getElementById('qrText').value;
+            const colorDark = document.getElementById('qrDark').value;
+            const colorLight = document.getElementById('qrLight').value;
+            const container = document.getElementById('qrOutput');
+            
+            container.innerHTML = ''; // 清空
+            if(!text) return;
+
+            new QRCode(container, {
+                text: text,
+                width: 200,
+                height: 200,
+                colorDark : colorDark,
+                colorLight : colorLight,
+                correctLevel : QRCode.CorrectLevel.H
+            });
+        }
+        // 初始化一次
+        setTimeout(generateQR, 500);
+
+        // === 3. 图片水印 ===
+        let wmImg = new Image();
+        const wmCanvas = document.getElementById('watermarkCanvas');
+        const wmCtx = wmCanvas.getContext('2d');
+
+        function initWatermark() {
+            const input = document.getElementById('wmImgInput');
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    wmImg.onload = function() {
+                        drawWatermark();
+                    }
+                    wmImg.src = e.target.result;
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function drawWatermark() {
+            if (!wmImg.src) return;
+
+            // 设置画布尺寸与原图一致
+            wmCanvas.width = wmImg.width;
+            wmCanvas.height = wmImg.height;
+
+            // 1. 绘制原图
+            wmCtx.drawImage(wmImg, 0, 0);
+
+            // 2. 获取参数
+            const text = document.getElementById('wmText').value;
+            const size = document.getElementById('wmSize').value;
+            const color = document.getElementById('wmColor').value;
+            const alpha = document.getElementById('wmAlpha').value;
+            const margin = parseInt(document.getElementById('wmMargin').value);
+
+            // 3. 绘制水印
+            wmCtx.save();
+            wmCtx.globalAlpha = alpha;
+            wmCtx.fillStyle = color;
+            wmCtx.font = `bold ${size}px Arial`;
+            wmCtx.textAlign = 'right';
+            wmCtx.textBaseline = 'bottom';
+            // 简单投影增加可读性
+            wmCtx.shadowColor = "rgba(0,0,0,0.5)";
+            wmCtx.shadowBlur = 4;
+            
+            wmCtx.fillText(text, wmCanvas.width - margin, wmCanvas.height - margin);
+            wmCtx.restore();
+        }
+
+        function downloadWatermark() {
+            if (!wmImg.src) return alert('请先上传图片');
+            const link = document.createElement('a');
+            link.download = 'watermark_' + Date.now() + '.png';
+            link.href = wmCanvas.toDataURL();
+            link.click();
+        }
+
+        // === 4. JSON 工具 ===
+        function formatJSON(space) {
+            try {
+                const val = document.getElementById('jsonInput').value;
+                const obj = JSON.parse(val);
+                document.getElementById('jsonInput').value = JSON.stringify(obj, null, space);
+            } catch(e) { alert('JSON 格式错误'); }
+        }
+
+        // === 5. 编解码 ===
+        // 监听 Tab 切换来更新隐藏的 input
+        document.querySelectorAll('#encoder button[data-bs-toggle="tab"]').forEach(el => {
+            el.addEventListener('shown.bs.tab', event => {
+                const target = event.target.getAttribute('data-bs-target');
+                document.getElementById('currentEncTab').value = target.replace('#tab', '').toLowerCase();
+            })
+        });
+
+        function runEncoder(mode) {
+            const type = document.getElementById('currentEncTab').value;
+            const input = document.getElementById('encInput').value;
+            let res = '';
+            try {
+                if (type === 'url') {
+                    res = mode === 'enc' ? encodeURIComponent(input) : decodeURIComponent(input);
+                } else if (type === 'base64') {
+                    res = mode === 'enc' ? btoa(unescape(encodeURIComponent(input))) : decodeURIComponent(escape(atob(input)));
+                } else if (type === 'html') {
+                    if (mode === 'enc') res = input.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+                    else res = input.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#039;/g, "'").replace(/&amp;/g, "&");
+                }
+                document.getElementById('encOutput').value = res;
+            } catch(e) { alert('转换出错: ' + e.message); }
+        }
+
+        // === 6. 时间戳 ===
+        setInterval(() => {
+            const n = new Date();
+            document.getElementById('nowStr').innerText = n.toLocaleString();
+            document.getElementById('nowTs').innerText = Math.floor(n.getTime()/1000);
+        }, 1000);
+
+        function convertTime(dir) {
+            if(dir === 'toDate') {
+                let ts = document.getElementById('tsIn').value;
+                if(!ts) return;
+                if(ts.length === 10) ts *= 1000; else ts = Number(ts);
+                document.getElementById('dateOut').value = new Date(ts).toLocaleString();
+            } else {
+                const d = document.getElementById('dateIn').value;
+                if(!d) return;
+                document.getElementById('tsOut').value = new Date(d).getTime();
+            }
+        }
+
+        // === 7. 文本比对 ===
+        function doDiff() {
+            const oldT = document.getElementById('diffOld').value;
+            const newT = document.getElementById('diffNew').value;
+            const diff = Diff.diffLines(oldT, newT);
+            const container = document.getElementById('diffResult');
+            container.innerHTML = '';
+            diff.forEach(part => {
+                const color = part.added ? 'diff-added' : part.removed ? 'diff-removed' : '';
+                const span = document.createElement('span');
+                if(color) span.className = color;
+                span.appendChild(document.createTextNode(part.value));
+                container.appendChild(span);
+            });
+        }
+
+        // === 8. PDF ===
+        async function compressPdf() {
+            const file = document.getElementById('pdfFile').files[0];
+            const msg = document.getElementById('pdfMsg');
+            if(!file) return alert('请选择文件');
+            
+            msg.innerText = '处理中...';
+            try {
+                const buffer = await file.arrayBuffer();
+                const pdfDoc = await PDFLib.PDFDocument.load(buffer);
+                const newPdf = await PDFLib.PDFDocument.create();
+                const pages = await newPdf.copyPages(pdfDoc, pdfDoc.getPageIndices());
+                pages.forEach(p => newPdf.addPage(p));
+                const pdfBytes = await newPdf.save();
+                
+                const blob = new Blob([pdfBytes], {type: 'application/pdf'});
+                const url = URL.createObjectURL(blob);
+                msg.innerHTML = `<a href="${url}" download="optimized_${file.name}" class="btn btn-success">下载优化后的 PDF</a> <br> <small>原大小: ${file.size} -> 新大小: ${pdfBytes.byteLength}</small>`;
+            } catch(e) {
+                msg.innerHTML = `<span class="text-danger">失败: ${e.message}</span>`;
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pure Chat Pro</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%231c1917' rx='20'/><rect x='25' y='30' width='50' height='40' rx='8' fill='none' stroke='%23fbfbfd' stroke-width='4'/><circle cx='35' cy='45' r='3' fill='%23fbfbfd'/><circle cx='65' cy='45' r='3' fill='%23fbfbfd'/><path d='M 40 60 L 60 60' stroke='%23fbfbfd' stroke-width='3' stroke-linecap='round'/></svg>">
+    <!-- 字体库 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- Inter: UI 字体 (瑞士风格核心) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <!-- JetBrains Mono: 顶级代码字体 (清晰度极高) -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Marked -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Highlight.js (Atom One Dark 主题 - 对比度清晰) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                fontFamily: {
+                    sans: ['Inter', '-apple-system', 'sans-serif'],
+                    mono: ['JetBrains Mono', 'Menlo', 'monospace'],
+                },
+                extend: {
+                    colors: {
+                        canvas: '#fbfbfd',
+                        stone: {
+                            50: '#fafaf9', 100: '#f5f5f4', 200: '#e7e5e4', 300: '#d6d3d1',
+                            400: '#a8a29e', 500: '#78716c', 800: '#292524', 900: '#1c1917',
+                        }
+                    },
+                    boxShadow: {
+                        'float': '0 20px 40px -10px rgba(0, 0, 0, 0.08)',
+                        'subtle': '0 1px 2px 0 rgba(0, 0, 0, 0.03)',
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.6s ease-out forwards',
+                        'slide-up': 'slideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                    },
+                    keyframes: {
+                        fadeIn: { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
+                        slideUp: { '0%': { opacity: 0, transform: 'translateY(15px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { background-color: #fbfbfd; color: #1c1917; -webkit-font-smoothing: antialiased; }
+        ::-webkit-scrollbar { width: 0px; background: transparent; }
+
+        /* --- Markdown 样式优化 --- */
+        .markdown-body { 
+            font-size: 0.95rem; 
+            line-height: 1.75; 
+            color: #1c1917; /* 稍微加深文字颜色以提高可读性 */
+            font-weight: 300; 
+        }
+        .markdown-body strong { font-weight: 600; color: #1c1917; }
+        .markdown-body p { margin-bottom: 1rem; }
+        
+        /* 代码块核心优化 */
+        .markdown-body pre { 
+            background: #282c34 !important; /* Atom One Dark 经典背景 */
+            padding: 1.25rem; 
+            border-radius: 12px; 
+            overflow-x: auto; 
+            margin: 1.25rem 0; 
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1); /* 更明显的阴影，增加层次感 */
+            border: 1px solid rgba(0,0,0,0.05);
+        }
+        
+        /* 代码字体优化 */
+        .markdown-body code { 
+            font-family: 'JetBrains Mono', monospace !important; 
+            color: #abb2bf;
+            font-size: 0.9em; /* 稍微调大字号 */
+            font-weight: 400; /* 增加字重，防止过细 */
+        }
+
+        
+        /* 行内代码 (如 `const`) */
+        .markdown-body :not(pre) > code { 
+            background: #f0f0ed; 
+            color: #c026d3; /* 紫红色，清晰可见 */
+            padding: 2px 6px; 
+            border-radius: 6px; 
+            border: 1px solid #e7e5e4;
+            font-size: 0.85em;
+        }
+
+        /* 列表 */
+        .markdown-body ul { list-style: disc; margin-left: 1.5rem; margin-bottom: 1rem; color: #57534e; }
+        .markdown-body ol { list-style: decimal; margin-left: 1.5rem; margin-bottom: 1rem; color: #57534e; }
+
+        /* 毛玻璃组件 */
+        .glass-panel { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(24px); border-right: 1px solid rgba(0,0,0,0.03); }
+        .glass-input { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(16px); border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 8px 32px rgba(0,0,0,0.03); }
+
+        ::selection { background: #e7e5e4; color: #1c1917; }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden text-stone-900 font-sans selection:bg-stone-200">
+
+    <div id="root" class="w-full h-full"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // 图标组件 (Stroke Width 1.5 - 精致感)
+        const Icon = ({ d, className }) => <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className}>{d}</svg>;
+
+        const Icons = {
+            Plus: () => <Icon d={<><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></>} className="w-5 h-5" />,
+            Trash: () => <Icon d={<><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></>} className="w-4 h-4" />,
+            Settings: () => <Icon d={<><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></>} className="w-5 h-5" />,
+            Send: () => <Icon d={<><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></>} className="w-5 h-5" />,
+            Menu: () => <Icon d={<><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></>} className="w-6 h-6" />,
+            Close: () => <Icon d={<><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></>} className="w-5 h-5" />,
+            Bot: () => <Icon d={<><rect x="2" y="4" width="20" height="16" rx="4"></rect><path d="M10 12h.01"></path><path d="M14 12h.01"></path></>} className="w-6 h-6" />,
+            Sparkle: () => <Icon d={<><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></>} className="w-4 h-4" />
+        };
+
+        function App() {
+            // --- State ---
+            const [config, setConfig] = useState(() => JSON.parse(localStorage.getItem('chat_config')) || { baseUrl: "https://api.openai.com/v1", apiKey: "", model: "gpt-3.5-turbo" });
+            const [sessions, setSessions] = useState(() => JSON.parse(localStorage.getItem('chat_sessions')) || [{ id: Date.now(), title: "Untitled", messages: [] }]);
+            const [currentId, setCurrentId] = useState(() => {
+                const list = JSON.parse(localStorage.getItem('chat_sessions')) || [];
+                return list.length ? list[0].id : Date.now();
+            });
+            const [input, setInput] = useState("");
+            const [isSending, setIsSending] = useState(false);
+            const [showSettings, setShowSettings] = useState(false);
+            const [showSidebar, setShowSidebar] = useState(window.innerWidth > 1024);
+            const [models, setModels] = useState([]);
+            const [fetchMsg, setFetchMsg] = useState("");
+            const msgEndRef = useRef(null);
+
+            // --- Effects ---
+            useEffect(() => localStorage.setItem('chat_config', JSON.stringify(config)), [config]);
+            useEffect(() => localStorage.setItem('chat_sessions', JSON.stringify(sessions)), [sessions]);
+            useEffect(() => msgEndRef.current?.scrollIntoView({ behavior: "smooth" }), [sessions, currentId]);
+            
+            useEffect(() => {
+                marked.setOptions({
+                    highlight: (code, lang) => hljs.highlight(code, { language: hljs.getLanguage(lang) ? lang : 'plaintext' }).value
+                });
+            }, []);
+            // 新增：当消息或会话变化时，重新高亮所有代码块
+            useEffect(() => {
+                document.querySelectorAll('pre code').forEach((block) => {
+                    hljs.highlightElement(block);
+                });
+            }, [sessions, currentId]);
+
+            const currentSession = sessions.find(s => s.id === currentId) || sessions[0];
+
+            // --- Logic ---
+            const fetchModels = async () => {
+                if (!config.apiKey) return setFetchMsg("请输入 API Key");
+                setFetchMsg("Checking...");
+                try {
+                    let url = config.baseUrl.replace(/\/+$/, "");
+                    if (!url.endsWith("/v1") && !url.includes("azure")) url += "/v1";
+                    setConfig(prev => ({ ...prev, baseUrl: url }));
+                    
+                    const res = await fetch(`${url}/models`, { headers: { "Authorization": `Bearer ${config.apiKey}` } });
+                    if (!res.ok) throw new Error("Failed");
+                    const data = await res.json();
+                    if (data.data) {
+                        setModels(data.data);
+                        setFetchMsg("Connected");
+                        if (!models.find(m => m.id === config.model)) setConfig(c => ({...c, model: data.data[0].id}));
+                    }
+                } catch (e) { setFetchMsg("Connection failed"); }
+            };
+
+            const sendMessage = async () => {
+                if (!input.trim() || isSending) return;
+                if (!config.apiKey) return setShowSettings(true);
+
+                const userMsg = { role: "user", content: input };
+                const newMsgs = [...currentSession.messages, userMsg];
+                setSessions(s => s.map(ss => ss.id === currentId ? { ...ss, messages: newMsgs } : ss));
+                setInput("");
+                setIsSending(true);
+
+                try {
+                    if (newMsgs.length === 1) {
+                        setSessions(s => s.map(ss => ss.id === currentId ? { ...ss, title: input.slice(0, 30) } : ss));
+                    }
+                    setSessions(s => s.map(ss => ss.id === currentId ? { ...ss, messages: [...newMsgs, { role: "assistant", content: "" }] } : ss));
+
+                    const res = await fetch(`${config.baseUrl}/chat/completions`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${config.apiKey}` },
+                        body: JSON.stringify({ model: config.model, messages: newMsgs.map(m=>({role:m.role, content:m.content})), stream: true })
+                    });
+
+                    if (!res.ok) throw new Error("API Error");
+
+                    const reader = res.body.getReader();
+                    const decoder = new TextDecoder();
+                    let aiText = "";
+
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+                        const chunk = decoder.decode(value, { stream: true });
+                        chunk.split("\n").forEach(line => {
+                            if (line.startsWith("data: ")) {
+                                const jsonStr = line.slice(6);
+                                if (jsonStr === "[DONE]") return;
+                                try {
+                                    const json = JSON.parse(jsonStr);
+                                    aiText += json.choices[0]?.delta?.content || "";
+                                    setSessions(prev => prev.map(s => {
+                                        if (s.id !== currentId) return s;
+                                        const msgs = [...s.messages];
+                                        if (msgs[msgs.length-1].role === 'assistant') msgs[msgs.length-1].content = aiText;
+                                        return { ...s, messages: msgs };
+                                    }));
+                                } catch (e) {}
+                            }
+                        });
+                    }
+                } catch (e) {
+                    setSessions(s => s.map(ss => ss.id === currentId ? { ...ss, messages: [...ss.messages, { role: "assistant", content: "Error: " + e.message }] } : ss));
+                } finally { setIsSending(false); }
+            };
+
+            return (
+                <div className="flex w-full h-full bg-canvas text-stone-800 antialiased overflow-hidden">
+                    
+                    {/* Sidebar */}
+                    <div className={`${showSidebar ? 'translate-x-0 w-[280px]' : '-translate-x-full w-0'} fixed md:relative z-30 h-full duration-500 ease-[cubic-bezier(0.19,1,0.22,1)] flex flex-col glass-panel`}>
+                        <div className="p-6 pb-2">
+                            <div className="flex items-center justify-between mb-8">
+                                <span className="font-medium text-xs tracking-widest uppercase text-stone-400 font-mono">Index</span>
+                                <button onClick={() => setShowSidebar(false)} className="md:hidden text-stone-400 hover:text-stone-900"><Icons.Close/></button>
+                            </div>
+                            <button onClick={() => {
+                                const newS = { id: Date.now(), title: "Untitled", messages: [] };
+                                setSessions([newS, ...sessions]);
+                                setCurrentId(newS.id);
+                                if(window.innerWidth < 768) setShowSidebar(false);
+                            }} className="w-full flex items-center gap-3 px-4 py-3 bg-stone-900 text-stone-50 rounded-xl hover:bg-black transition-all shadow-lg shadow-stone-200 group">
+                                <span className="group-hover:rotate-90 transition-transform duration-300"><Icons.Plus /></span>
+                                <span className="text-sm font-medium">New Thread</span>
+                            </button>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto px-4 space-y-1 py-4">
+                            {sessions.map(s => (
+                                <div key={s.id} onClick={() => setCurrentId(s.id)}
+                                    className={`group flex items-center justify-between px-4 py-3 rounded-lg cursor-pointer transition-all duration-300 ${
+                                        s.id === currentId ? 'bg-white shadow-subtle text-stone-900' : 'text-stone-500 hover:text-stone-800 hover:bg-stone-100/50'
+                                    }`}>
+                                    <span className="truncate text-sm font-medium">{s.title || "Untitled"}</span>
+                                    {s.id === currentId && (
+                                        <button onClick={(e) => {
+                                            e.stopPropagation();
+                                            const left = sessions.filter(x => x.id !== s.id);
+                                            setSessions(left.length ? left : [{id:Date.now(), title:"Untitled", messages:[]}]);
+                                            if (currentId === s.id && left.length) setCurrentId(left[0].id);
+                                        }} className="text-stone-400 hover:text-red-500 transition-colors"><Icons.Trash /></button>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="p-6 border-t border-stone-100/50">
+                            <button onClick={() => setShowSettings(true)} className="flex items-center gap-3 text-stone-400 hover:text-stone-900 transition-colors text-sm font-medium">
+                                <Icons.Settings /> <span>Preferences</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    {showSidebar && <div className="fixed inset-0 bg-stone-200/20 backdrop-blur-sm z-20 md:hidden" onClick={() => setShowSidebar(false)}></div>}
+
+                    {/* Main Content */}
+                    <div className="flex-1 flex flex-col h-full relative w-full bg-canvas">
+                        
+                        <div className="h-16 flex items-center justify-between px-6 md:px-12 sticky top-0 z-10 bg-gradient-to-b from-canvas via-canvas/95 to-transparent backdrop-blur-[2px]">
+                            <div className="flex items-center gap-4">
+                                <button className={`${showSidebar ? 'hidden' : 'block'} p-2 -ml-2 text-stone-400 hover:text-stone-900 transition-colors`} onClick={() => setShowSidebar(true)}>
+                                    <Icons.Menu />
+                                </button>
+                                <div className="text-[10px] font-bold tracking-widest uppercase text-stone-300 flex items-center gap-2 font-mono">
+                                    {config.model}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto w-full scroll-smooth">
+                            <div className="max-w-3xl mx-auto px-6 md:px-0 pt-4 pb-36">
+                                {currentSession.messages.length === 0 ? (
+                                    <div className="h-[60vh] flex flex-col items-center justify-center animate-fade-in">
+                                        <div className="w-16 h-16 rounded-2xl bg-white shadow-float flex items-center justify-center mb-8 text-stone-800">
+                                            <Icons.Sparkle />
+                                        </div>
+                                        <h1 className="text-3xl font-light text-stone-900 mb-3 tracking-tight">Pure Intelligence</h1>
+                                        <p className="text-stone-400 text-sm font-light">Elegance in every interaction.</p>
+                                    </div>
+                                ) : (
+                                    currentSession.messages.map((msg, i) => {
+                                        const isUser = msg.role === 'user';
+                                        return (
+                                            <div key={i} className={`flex gap-6 mb-10 animate-slide-up ${isUser ? 'flex-row-reverse' : ''}`}>
+                                                <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-[10px] font-bold tracking-wide uppercase border ${
+                                                    isUser ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-900 border-stone-200 shadow-sm'
+                                                }`}>
+                                                    {isUser ? "ME" : "AI"}
+                                                </div>
+                                                
+                                                <div className={`max-w-[85%] md:max-w-[75%] ${isUser ? 'mt-1' : ''}`}>
+                                                    {isUser ? (
+                                                        <div className="bg-stone-100 text-stone-800 px-6 py-4 rounded-2xl rounded-tr-sm text-base leading-relaxed shadow-sm">
+                                                            {msg.content}
+                                                        </div>
+                                                    ) : (
+                                                        <div className="markdown-body text-stone-700">
+                                                            <div dangerouslySetInnerHTML={{ __html: marked.parse(msg.content) }}></div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })
+                                )}
+                                <div ref={msgEndRef} />
+                            </div>
+                        </div>
+
+                        <div className="absolute bottom-0 left-0 w-full px-4 pb-8 pt-20 bg-gradient-to-t from-canvas via-canvas/90 to-transparent z-20 pointer-events-none">
+                            <div className="max-w-3xl mx-auto pointer-events-auto">
+                                <div className="glass-input rounded-[32px] p-2 pl-6 pr-2 flex items-end gap-3 transition-all duration-500 focus-within:shadow-float focus-within:bg-white/80">
+                                    <textarea 
+                                        value={input} 
+                                        onChange={e => setInput(e.target.value)}
+                                        onKeyDown={e => { if((e.metaKey || e.ctrlKey) && e.key === 'Enter') sendMessage(); }}
+                                        placeholder="Type your message..."
+                                        className="w-full bg-transparent outline-none border-none resize-none text-base text-stone-800 placeholder-stone-400 py-3 max-h-40 font-light"
+                                        rows={1}
+                                        style={{ height: input ? 'auto' : '52px' }}
+                                    />
+                                    <button 
+                                        onClick={sendMessage}
+                                        disabled={!input.trim() || isSending}
+                                        className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 shrink-0 mb-1.5 ${
+                                            input.trim() ? 'bg-stone-900 text-white hover:scale-105 shadow-md' : 'bg-stone-200 text-stone-400 cursor-default'
+                                        }`}
+                                    >
+                                        {isSending ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"/> : <Icons.Send />}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    {showSettings && (
+                        <div className="fixed inset-0 bg-stone-100/60 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-fade-in">
+                            <div className="bg-white w-full max-w-sm rounded-[32px] shadow-2xl p-8 border border-white/60 animate-slide-up">
+                                <div className="flex justify-between items-center mb-8">
+                                    <h2 className="text-lg font-semibold tracking-tight text-stone-900">Settings</h2>
+                                    <button onClick={() => setShowSettings(false)} className="text-stone-400 hover:text-stone-900 transition-colors"><Icons.Close /></button>
+                                </div>
+                                <div className="space-y-6">
+                                    <div>
+                                        <label className="block text-[10px] font-bold text-stone-400 uppercase tracking-widest mb-2 ml-1">API Endpoint</label>
+                                        <input 
+                                            value={config.baseUrl} 
+                                            onChange={e => setConfig({...config, baseUrl: e.target.value})}
+                                            className="w-full bg-stone-50 border border-stone-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-stone-400 focus:bg-white transition-all font-mono text-stone-600 shadow-sm"
+                                            placeholder="https://api.openai.com/v1" 
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[10px] font-bold text-stone-400 uppercase tracking-widest mb-2 ml-1">API Key</label>
+                                        <input 
+                                            type="password"
+                                            value={config.apiKey} 
+                                            onChange={e => setConfig({...config, apiKey: e.target.value})}
+                                            className="w-full bg-stone-50 border border-stone-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-stone-400 focus:bg-white transition-all font-mono text-stone-600 shadow-sm"
+                                            placeholder="sk-..." 
+                                        />
+                                    </div>
+                                    <div className="pt-2">
+                                         <div className="flex justify-between items-center mb-2 ml-1">
+                                            <label className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">Model</label>
+                                            <button onClick={fetchModels} className="text-[10px] font-bold text-stone-900 hover:text-stone-500 transition-colors uppercase tracking-wider">
+                                                Refresh
+                                            </button>
+                                         </div>
+                                         <select 
+                                            value={config.model} 
+                                            onChange={e => setConfig({...config, model: e.target.value})}
+                                            className="w-full bg-stone-50 border border-stone-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-stone-400 transition-all cursor-pointer text-stone-700 shadow-sm"
+                                        >
+                                            <option value={config.model}>{config.model}</option>
+                                            {models.map(m => <option key={m.id} value={m.id}>{m.id}</option>)}
+                                        </select>
+                                        <div className="h-6 mt-2 flex items-center justify-center">
+                                            <span className={`text-[10px] uppercase tracking-widest font-bold ${fetchMsg === 'Connected' ? 'text-green-600' : 'text-stone-300'}`}>{fetchMsg}</span>
+                                        </div>
+                                    </div>
+                                    <button onClick={() => setShowSettings(false)} className="w-full bg-stone-900 text-white font-medium py-3.5 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all shadow-xl shadow-stone-200/50">
+                                        Done
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

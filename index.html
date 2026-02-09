@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的个人工具箱</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 50px; background: #f0f2f5; color: #333; }
+        h1 { margin-bottom: 30px; color: #1a73e8; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; width: 100%; max-width: 1000px; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-decoration: none; color: #333; text-align: center; transition: all 0.3s ease; border: 1px solid #eee; }
+        .card:hover { transform: translateY(-5px); box-shadow: 0 8px 15px rgba(0,0,0,0.15); border-color: #1a73e8; }
+        .card h3 { margin-top: 0; color: #1a73e8; }
+        .card p { font-size: 0.9em; color: #666; }
+        .icon { font-size: 40px; margin-bottom: 10px; display: block; }
+    </style>
+</head>
+<body>
+    <h1>🛠️ 我的在线工具箱</h1>
+    <div class="grid">
+        <a href="tools.html" class="card">
+            <span class="icon">🧰</span>
+            <h3>小型工具箱</h3>
+            <p>常用开发/生活小工具合集</p>
+        </a>
+        <!-- 新增工具 -->
+        <a href="excel2vcf.html" class="card">
+            <span class="icon">📁</span>
+            <h3>Excel 转 VCF</h3>
+            <p>批量将 Excel 通讯录转为手机联系人格式</p>
+        </a>
+        <a href="aiai-chat.html" class="card">
+            <span class="icon">🤖</span>
+            <h3>AI 聊天界面</h3>
+            <p>优雅的 AI 对话交互前端</p>
+        </a>
+        <a href="poker.html" class="card">
+            <span class="icon">🃏</span>
+            <h3>扑克计算器</h3>
+            <p>扑克计算工具</p>
+        </a>
+
+    </div>
+</body>
+</html>

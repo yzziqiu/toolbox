@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excel 转 VCF</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: #f3f4f6;
+            --surface: #ffffff;
+            --text: #1f2937;
+        }
+        body {
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            padding-top: 30px;
+            margin: 0;
+            min-height: 100vh;
+        }
+        .container {
+            background: var(--surface);
+            width: 100%;
+            max-width: 650px;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 1.5rem;
+            color: var(--primary);
+            font-size: 1.5rem;
+        }
+        .step {
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid #e5e7eb;
+            padding-bottom: 1.5rem;
+        }
+        .step:last-child { border-bottom: none; }
+        .step-title {
+            font-weight: bold;
+            margin-bottom: 1.5rem;
+            display: block;
+            color: #4b5563;
+        }
+        
+        .file-drop-area {
+            border: 2px dashed #cbd5e1;
+            border-radius: 8px;
+            padding: 1.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #f8fafc;
+        }
+        .file-drop-area:hover {
+            border-color: var(--primary);
+            background-color: #eff6ff;
+        }
+        input[type="file"] { display: none; }
+
+        /* 映射选择区 - 改为两列布局 */
+        .mapping-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-top: 1rem;
+            display: none;
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        .form-group label {
+            font-size: 0.9rem;
+            margin-bottom: 0.3rem;
+            color: #374151;
+        }
+        select {
+            padding: 0.5rem;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            background-color: #fff;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 0.8rem;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 0.5rem;
+        }
+        .btn:hover { background-color: #1d4ed8; }
+        .btn:disabled { background-color: #9ca3af; cursor: not-allowed; }
+
+        .preview-info { font-size: 0.875rem; color: #6b7280; margin-top: 0.5rem; text-align: center; }
+        .error-msg { color: #dc2626; font-size: 0.875rem; margin-top: 0.5rem; display: none; text-align: center;}
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Excel 转 VCF</h1>
+
+    <!-- 第一步：上传 -->
+    <div class="step">
+        <span class="step-title">1. 上传 Excel 文件</span>
+        <label class="file-drop-area" id="dropArea">
+            <span id="fileName">点击或拖拽 .xlsx / .xls 文件到这里</span>
+            <input type="file" id="fileInput" accept=".xlsx, .xls">
+        </label>
+        <div class="error-msg" id="errorMsg"></div>
+    </div>
+
+    <!-- 第二步：映射列 -->
+    <div class="step">
+        <span class="step-title">2. 选择对应的数据列</span>
+        <div class="preview-info" id="statusInfo">等待文件上传...</div>
+        
+        <div class="mapping-grid" id="mappingArea">
+            <!-- 必填项 -->
+            <div class="form-group">
+                <label>姓名列 <span style="color:red">*</span></label>
+                <select id="nameSelect"></select>
+            </div>
+            <div class="form-group">
+                <label>手机号码 (Cell) <span style="color:red">*</span></label>
+                <select id="phoneSelect"></select>
+            </div>
+
+            <!-- 选填项 -->
+            <div class="form-group">
+                <label>工作电话 (Work)</label>
+                <select id="workSelect">
+                    <option value="">(无)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>短号 (Other/Short)</label>
+                <select id="shortSelect">
+                    <option value="">(无)</option>
+                </select>
+            </div>
+
+            <div class="form-group" style="grid-column: span 2;">
+                <label>公司名称 / 备注 (Org)</label>
+                <select id="orgSelect">
+                    <option value="">(无)</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- 第三步：下载 -->
+    <div class="step">
+        <button id="convertBtn" class="btn" disabled>生成 VCF 通讯录</button>
+    </div>
+</div>
+
+<script>
+    let excelData = [];
+    // DOM 元素获取
+    const els = {
+        fileInput: document.getElementById('fileInput'),
+        dropArea: document.getElementById('dropArea'),
+        fileName: document.getElementById('fileName'),
+        errorMsg: document.getElementById('errorMsg'),
+        statusInfo: document.getElementById('statusInfo'),
+        mappingArea: document.getElementById('mappingArea'),
+        convertBtn: document.getElementById('convertBtn'),
+        // 下拉框
+        name: document.getElementById('nameSelect'),
+        phone: document.getElementById('phoneSelect'),
+        work: document.getElementById('workSelect'),
+        short: document.getElementById('shortSelect'),
+        org: document.getElementById('orgSelect')
+    };
+
+    // 事件监听
+    els.fileInput.addEventListener('change', handleFile);
+    
+    // 拖拽效果
+    els.dropArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        els.dropArea.style.borderColor = '#2563eb';
+    });
+    els.dropArea.addEventListener('dragleave', () => {
+        els.dropArea.style.borderColor = '#cbd5e1';
+    });
+    els.dropArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        els.dropArea.style.borderColor = '#cbd5e1';
+        if(e.dataTransfer.files.length) {
+            els.fileInput.files = e.dataTransfer.files;
+            handleFile();
+        }
+    });
+
+    function handleFile() {
+        const file = els.fileInput.files[0];
+        if (!file) return;
+
+        els.fileName.innerText = file.name;
+        els.errorMsg.style.display = 'none';
+        
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                const jsonData = XLSX.utils.sheet_to_json(worksheet); // 默认解析第一行为表头
+                
+                if (jsonData.length === 0) throw new Error("Excel 文件是空的");
+
+                excelData = jsonData;
+                const headers = Object.keys(jsonData[0]);
+                initMapping(headers);
+                
+                els.statusInfo.innerText = `成功读取 ${jsonData.length} 条数据，请配置下方映射：`;
+                els.mappingArea.style.display = 'grid';
+                els.convertBtn.disabled = false;
+
+            } catch (err) {
+                console.error(err);
+                els.errorMsg.innerText = "读取失败: " + err.message;
+                els.errorMsg.style.display = 'block';
+                els.convertBtn.disabled = true;
+            }
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function initMapping(headers) {
+        // 重置所有下拉框
+        [els.name, els.phone, els.work, els.short, els.org].forEach(sel => {
+            // 除了姓名和手机，其他默认有一个空选项
+            if (sel === els.name || sel === els.phone) {
+                sel.innerHTML = '';
+            } else {
+                sel.innerHTML = '<option value="">(无)</option>';
+            }
+        });
+
+        // 填充选项
+        headers.forEach(h => {
+            const opt = `<option value="${h}">${h}</option>`;
+            [els.name, els.phone, els.work, els.short, els.org].forEach(sel => {
+                sel.innerHTML += opt;
+            });
+        });
+
+        // 智能自动选择
+        autoSelect(els.name, headers, ['名', 'Name', '联系人']);
+        autoSelect(els.phone, headers, ['手机', 'Mobile', 'Cell', 'Phone', '电']);
+        autoSelect(els.work, headers, ['工作', 'Work', '办公', '固话', 'Office']);
+        autoSelect(els.short, headers, ['短号', 'Short', '内线', 'Cornet']);
+        autoSelect(els.org, headers, ['公司', 'Company', '备注', '部门', 'Org']);
+    }
+
+    function autoSelect(selectDom, headers, keywords) {
+        for (let h of headers) {
+            if (keywords.some(k => h.includes(k))) {
+                selectDom.value = h;
+                break;
+            }
+        }
+    }
+
+    els.convertBtn.addEventListener('click', () => {
+        const keys = {
+            name: els.name.value,
+            phone: els.phone.value,
+            work: els.work.value,
+            short: els.short.value,
+            org: els.org.value
+        };
+
+        if (!keys.name || !keys.phone) {
+            alert("错误：必须选择【姓名】和【手机号码】");
+            return;
+        }
+
+        let vcfContent = "";
+        let count = 0;
+
+        excelData.forEach(row => {
+            const name = row[keys.name];
+            // 获取各个号码
+            const phone = formatPhone(row[keys.phone]);
+            const work = keys.work ? formatPhone(row[keys.work]) : null;
+            const short = keys.short ? formatPhone(row[keys.short]) : null;
+            const org = keys.org ? row[keys.org] : null;
+
+            // 只要有姓名且至少有一个号码
+            if (name && (phone || work || short)) {
+                vcfContent += "BEGIN:VCARD\n";
+                vcfContent += "VERSION:3.0\n";
+                vcfContent += `FN:${name}\n`;
+                vcfContent += `N:${name};;;;\n`;
+                
+                // 1. 手机号 (CELL)
+                if (phone) vcfContent += `TEL;TYPE=CELL:${phone}\n`;
+                
+                // 2. 工作电话 (WORK)
+                if (work) vcfContent += `TEL;TYPE=WORK:${work}\n`;
+                
+                // 3. 短号 (映射为 OTHER，部分手机会显示为“其他”或自定义标签)
+                // 注意：如果短号纯数字，部分手机可能会在 OTHER 下直接显示数字
+                if (short) vcfContent += `TEL;TYPE=OTHER:${short}\n`;
+                
+                if (org) vcfContent += `ORG:${org}\n`;
+                
+                vcfContent += "END:VCARD\n";
+                count++;
+            }
+        });
+
+        if (count > 0) {
+            downloadVCF(vcfContent);
+            alert(`成功！已生成 ${count} 个联系人。\n包含手机、工作电话及短号。`);
+        } else {
+            alert("未生成任何数据，请检查 Excel 内容是否为空。");
+        }
+    });
+
+    function formatPhone(val) {
+        if (!val) return null;
+        // 转字符串，去空格，去横杠
+        return String(val).replace(/[\s-]/g, '').trim();
+    }
+
+    function downloadVCF(content) {
+        const blob = new Blob([content], { type: "text/vcard;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "contacts_full.vcf";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+</script>
+
+</body>
+</html>

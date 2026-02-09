@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>德州扑克 AI 决策助手</title>
+    <style>
+        :root {
+            --felt-green: #35654d;
+            --card-bg: #fff;
+            --dark-overlay: rgba(0, 0, 0, 0.9);
+            --gold-text: #ffd700;
+            --danger: #e74c3c;
+            --success: #2ecc71;
+            --warning: #f1c40f;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #212529;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            color: white;
+            padding-bottom: 50px;
+        }
+
+        h1 { margin-top: 15px; font-size: 1.4rem; color: #adb5bd; text-transform: uppercase; letter-spacing: 2px; }
+
+        /* --- Poker Table --- */
+        .poker-table {
+            background-color: var(--felt-green);
+            border: 10px solid #4a3025;
+            border-radius: 50px;
+            padding: 20px;
+            width: 95%;
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+            position: relative;
+        }
+
+        .poker-table::before {
+            content: "";
+            position: absolute; top:0; left:0; right:0; bottom:0;
+            border-radius: 40px;
+            background-image: radial-gradient(rgba(255,255,255,0.05) 2px, transparent 2px);
+            background-size: 30px 30px;
+            pointer-events: none;
+        }
+
+        .row-label {
+            font-size: 0.8rem; text-transform: uppercase; color: rgba(255,255,255,0.6); 
+            margin: 10px 0 5px 0; width: 100%; text-align: center; z-index: 2;
+        }
+
+        .card-row {
+            display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; justify-content: center; z-index: 2;
+        }
+
+        .card-slot {
+            width: 50px; height: 72px;
+            background-color: rgba(0,0,0,0.3);
+            border: 2px dashed rgba(255,255,255,0.3);
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 20px; user-select: none; position: relative;
+            transition: transform 0.1s;
+        }
+        .card-slot:active { transform: scale(0.95); }
+        .card-slot.filled { background-color: var(--card-bg); border: 1px solid #000; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        .card-slot .rank { position: absolute; top: 2px; left: 4px; font-size: 14px; font-weight: 900; line-height: 1; }
+        .card-slot .suit { font-size: 28px; line-height: 1; }
+
+        .red { color: #d00; } .black { color: #000; }
+
+        /* --- Betting & Advice Section --- */
+        .betting-console {
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 12px;
+            padding: 15px;
+            width: 100%;
+            box-sizing: border-box;
+            margin-top: 10px;
+            z-index: 2;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .input-group {
+            display: flex; gap: 10px; justify-content: center; margin-bottom: 15px;
+        }
+        
+        .bet-input {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid #555;
+            color: #fff;
+            padding: 10px;
+            border-radius: 6px;
+            width: 45%;
+            font-size: 1rem;
+            text-align: center;
+        }
+        .bet-input:focus { outline: none; border-color: var(--gold-text); background: rgba(0,0,0,0.5); }
+
+        .advice-display {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            text-align: center;
+        }
+
+        .advice-box {
+            background: rgba(0,0,0,0.3);
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        .stat-value { font-size: 1.5rem; font-weight: bold; display: block; }
+        .stat-label { font-size: 0.75rem; color: #aaa; text-transform: uppercase; }
+
+        /* Highlight classes */
+        .txt-green { color: var(--success); }
+        .txt-red { color: var(--danger); }
+        .txt-yellow { color: var(--warning); }
+        .txt-gold { color: var(--gold-text); }
+
+        .action-banner {
+            grid-column: span 2;
+            background: #333;
+            color: #fff;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-top: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: background 0.3s;
+        }
+
+        .btn-reset {
+            margin-top: 25px; padding: 10px 30px; background-color: #495057; color: white;
+            border: none; border-radius: 20px; cursor: pointer; font-size: 0.9rem;
+        }
+
+        /* --- Modal --- */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--dark-overlay); z-index: 100;
+            justify-content: center; align-items: center;
+        }
+        .modal-content {
+            background: #2b2b2b; padding: 20px; border-radius: 12px;
+            max-width: 95%; border: 1px solid #444;
+        }
+        .picker-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 15px; }
+        .pick-btn {
+            padding: 10px 0; background: #3a3a3a; color: #ccc; cursor: pointer;
+            border-radius: 4px; text-align: center; font-weight: bold; border: 1px solid #444;
+        }
+        .pick-btn.selected { background: var(--gold-text); color: black; border-color: var(--gold-text); }
+        .suit-row { display: flex; justify-content: center; gap: 15px; }
+        .suit-btn { font-size: 28px; width: 50px; height: 50px; background: #ddd; border-radius: 8px; border: none; cursor: pointer; }
+
+    </style>
+</head>
+<body>
+
+    <h1>Texas AI Solver</h1>
+
+    <div class="poker-table">
+        <div class="row-label">我的手牌 (Hero)</div>
+        <div class="card-row">
+            <div class="card-slot" onclick="openPicker(0)" id="slot-0">+</div>
+            <div class="card-slot" onclick="openPicker(1)" id="slot-1">+</div>
+        </div>
+
+        <div class="row-label">公共牌 (Board)</div>
+        <div class="card-row">
+            <div class="card-slot" onclick="openPicker(2)" id="slot-2">+</div>
+            <div class="card-slot" onclick="openPicker(3)" id="slot-3">+</div>
+            <div class="card-slot" onclick="openPicker(4)" id="slot-4">+</div>
+            <div class="card-slot" onclick="openPicker(5)" id="slot-5">+</div>
+            <div class="card-slot" onclick="openPicker(6)" id="slot-6">+</div>
+        </div>
+
+        <!-- Betting Console -->
+        <div class="betting-console">
+            <div class="input-group">
+                <input type="number" id="input-pot" class="bet-input" placeholder="当前底池 ($)" oninput="updateAdvice()">
+                <input type="number" id="input-call" class="bet-input" placeholder="需跟注金额 ($)" oninput="updateAdvice()">
+            </div>
+
+            <div class="advice-display">
+                <!-- Equity Result -->
+                <div class="advice-box">
+                    <span class="stat-value txt-gold" id="val-equity">--%</span>
+                    <span class="stat-label">真实权益 (Equity)</span>
+                </div>
+                
+                <!-- Pot Odds -->
+                <div class="advice-box">
+                    <span class="stat-value" id="val-odds">--%</span>
+                    <span class="stat-label">回本赔率 (Pot Odds)</span>
+                </div>
+
+                <!-- AI Suggestion -->
+                <div class="action-banner" id="ai-suggestion">等待输入牌型...</div>
+            </div>
+            <div id="ev-detail" style="text-align:center; font-size:0.8rem; color:#888; margin-top:10px;"></div>
+        </div>
+    </div>
+
+    <button class="btn-reset" onclick="resetAll()">重置所有 (Reset)</button>
+
+    <!-- Picker Modal -->
+    <div class="modal" id="picker-modal" onclick="closeModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="picker-grid" id="rank-picker"></div>
+            <div class="suit-row">
+                <button class="suit-btn black" onclick="selectSuit(0)">♠</button>
+                <button class="suit-btn red" onclick="selectSuit(1)">♥</button>
+                <button class="suit-btn black" onclick="selectSuit(2)">♣</button>
+                <button class="suit-btn red" onclick="selectSuit(3)">♦</button>
+            </div>
+            <div style="margin-top:20px; text-align:right;">
+                <button onclick="clearCurrentSlot()" style="padding:8px 15px; background:#d63031; border:none; color:white; border-radius:4px; margin-right:10px;">清除</button>
+                <button onclick="closeModal()" style="padding:8px 15px; background:#636e72; border:none; color:white; border-radius:4px;">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. Fast Bitwise Engine (Core) ---
+        const RANKS_STR = "23456789TJQKA";
+        const SUITS_STR = ['♠', '♥', '♣', '♦'];
+        let cards = new Array(7).fill(-1);
+        let activeSlot = -1, tempRank = -1;
+        let lastEquity = 0; // Store calculated equity
+
+        function getHandRank(c1, c2, c3, c4, c5) {
+            let r1 = c1%13, r2 = c2%13, r3 = c3%13, r4 = c4%13, r5 = c5%13;
+            let s1 = (c1/13)|0, s2 = (c2/13)|0, s3 = (c3/13)|0, s4 = (c4/13)|0, s5 = (c5/13)|0;
+            const isFlush = (s1===s2 && s1===s3 && s1===s4 && s1===s5);
+            let rankMask = (1<<r1)|(1<<r2)|(1<<r3)|(1<<r4)|(1<<r5);
+            let isStraight = false, topRank = 0;
+            let distinctCount = 0, temp = rankMask;
+            while(temp){ distinctCount++; temp &= temp-1; }
+            if (distinctCount === 5) {
+                const ls = rankMask & -rankMask;
+                if ((rankMask/ls) === 31) { isStraight=true; topRank=Math.floor(Math.log2(rankMask)); }
+                else if (rankMask === 0x100F) { isStraight=true; topRank=3; }
+            }
+            if (isFlush && isStraight) return 8000000 + topRank;
+            if (distinctCount < 5) {
+                let counts = new Array(13).fill(0);
+                counts[r1]++; counts[r2]++; counts[r3]++; counts[r4]++; counts[r5]++;
+                let quads=-1, trips=-1, pair1=-1, pair2=-1;
+                for(let r=12; r>=0; r--) {
+                    if (counts[r]===4) quads=r;
+                    else if (counts[r]===3) trips=r;
+                    else if (counts[r]===2) { if(pair1===-1) pair1=r; else pair2=r; }
+                }
+                if(quads!==-1) return 7000000+quads*100;
+                if(trips!==-1 && pair1!==-1) return 6000000+trips*100+pair1;
+                if(isFlush) return 5000000+r1+r2+r3+r4+r5;
+                if(isStraight) return 4000000+topRank;
+                if(trips!==-1) return 3000000+trips*100;
+                if(pair1!==-1 && pair2!==-1) return 2000000+pair1*100+pair2;
+                if(pair1!==-1) return 1000000+pair1*1000;
+            }
+            if(isFlush) return 5000000+r1+r2+r3+r4+r5;
+            let arr = [r1,r2,r3,r4,r5].sort((a,b)=>b-a);
+            return arr[0]*10000 + arr[1]*1000 + arr[2]*100 + arr[3]*10 + arr[4];
+        }
+
+        function evaluate7(c) {
+            let maxScore = -1;
+            const idxs = [[0,1,2,3,4],[0,1,2,3,5],[0,1,2,3,6],[0,1,2,4,5],[0,1,2,4,6],[0,1,2,5,6],[0,1,3,4,5],[0,1,3,4,6],[0,1,3,5,6],[0,1,4,5,6],[0,2,3,4,5],[0,2,3,4,6],[0,2,3,5,6],[0,2,4,5,6],[0,3,4,5,6],[1,2,3,4,5],[1,2,3,4,6],[1,2,3,5,6],[1,2,4,5,6],[1,3,4,5,6],[2,3,4,5,6]];
+            for(let i=0; i<21; i++) {
+                const s = getHandRank(c[idxs[i][0]], c[idxs[i][1]], c[idxs[i][2]], c[idxs[i][3]], c[idxs[i][4]]);
+                if(s > maxScore) maxScore = s;
+            }
+            return maxScore;
+        }
+
+        // --- 2. Calculation & AI Advice ---
+
+        function runCalculation() {
+            const hero = cards.slice(0,2);
+            const board = cards.slice(2).filter(c => c !== -1);
+            const elEquity = document.getElementById('val-equity');
+            const elBanner = document.getElementById('ai-suggestion');
+
+            if(hero.includes(-1)) {
+                elEquity.innerText = "--%";
+                elBanner.innerText = "等待手牌...";
+                elBanner.style.background = "#333";
+                lastEquity = 0;
+                return;
+            }
+
+            elBanner.innerText = "计算中...";
+            
+            setTimeout(() => {
+                const deck = [];
+                const dead = new Set([...hero, ...board]);
+                for(let i=0; i<52; i++) if(!dead.has(i)) deck.push(i);
+
+                let wins = 0, ties = 0, total = 0;
+                const missingBoard = 5 - board.length;
+                const useEnum = (missingBoard + 2) <= 4; 
+
+                // Engine: Same as V2/V3
+                if (useEnum) {
+                    for(let i=0; i<deck.length; i++) {
+                        for(let j=i+1; j<deck.length; j++) {
+                            const opp = [deck[i], deck[j]];
+                            if (missingBoard === 0) { 
+                                 const m=evaluate7([...hero,...board]), o=evaluate7([...opp,...board]);
+                                 if(m>o) wins++; else if(m===o) ties++; total++;
+                            } else if (missingBoard === 1) { 
+                                 for(let k=0; k<deck.length; k++) {
+                                     if(k===i||k===j) continue;
+                                     const fb=[...board,deck[k]];
+                                     const m=evaluate7([...hero,...fb]), o=evaluate7([...opp,...fb]);
+                                     if(m>o) wins++; else if(m===o) ties++; total++;
+                                 }
+                            } else if (missingBoard === 2) {
+                                 for(let k=0; k<deck.length; k++) {
+                                     if(k===i||k===j) continue;
+                                     for(let l=k+1; l<deck.length; l++) {
+                                         if(l===i||l===j) continue;
+                                         const fb=[...board,deck[k],deck[l]];
+                                         const m=evaluate7([...hero,...fb]), o=evaluate7([...opp,...fb]);
+                                         if(m>o) wins++; else if(m===o) ties++; total++;
+                                     }
+                                 }
+                            }
+                        }
+                    }
+                } else {
+                    total = 30000; // Monte Carlo
+                    for(let t=0; t<total; t++) {
+                        let ch = [], nd = 2+missingBoard;
+                        while(ch.length < nd) { let r=(Math.random()*deck.length)|0; if(!ch.includes(r)) ch.push(r); }
+                        let dr = ch.map(x=>deck[x]);
+                        let opp = [dr[0],dr[1]];
+                        let simB = [...board, ...dr.slice(2)];
+                        let m=evaluate7([...hero,...simB]), o=evaluate7([...opp,...simB]);
+                        if(m>o) wins++; else if(m===o) ties++;
+                    }
+                }
+
+                // Total Equity = Win% + (Tie% / 2)
+                const rawEquity = (wins + (ties/2)) / total;
+                lastEquity = rawEquity * 100;
+                
+                elEquity.innerText = lastEquity.toFixed(1) + "%";
+                updateAdvice(); // Trigger betting advice
+
+            }, 20);
+        }
+
+        function updateAdvice() {
+            const pot = parseFloat(document.getElementById('input-pot').value);
+            const call = parseFloat(document.getElementById('input-call').value);
+            const elOdds = document.getElementById('val-odds');
+            const elBanner = document.getElementById('ai-suggestion');
+            const elDetail = document.getElementById('ev-detail');
+
+            if (isNaN(pot) || isNaN(call) || call <= 0 || pot <= 0) {
+                elOdds.innerText = "--%";
+                elBanner.innerText = lastEquity > 0 ? "请输入底池金额" : "等待输入...";
+                elBanner.style.background = "#333";
+                elDetail.innerText = "";
+                return;
+            }
+
+            // 1. Calculate Pot Odds: Call / (Total Pot after Call)
+            const finalPot = pot + call + call; // Note: 'input-pot' usually implies pot *before* opponent bet, or pot *including* opp bet?
+            // Standard convention: "Pot" usually means money in middle including opp bet. "Call" is what you add.
+            // Let's assume input 'Pot' includes opponent's bet already.
+            // Formula: Call / (Pot + Call)
+            const potOdds = call / (pot + call); 
+            const potOddsPercent = potOdds * 100;
+            
+            elOdds.innerText = potOddsPercent.toFixed(1) + "%";
+
+            // 2. EV Calculation
+            // Equity Needed = Pot Odds
+            // EV = (Win% * TotalPot) - (Lose% * CallAmount) 
+            // Simplified: If Equity > Pot Odds, it's +EV.
+            
+            const diff = lastEquity - potOddsPercent;
+
+            if (lastEquity === 0) {
+                elBanner.innerText = "等待计算...";
+                return;
+            }
+
+            if (diff >= 10) {
+                // Huge edge
+                elBanner.innerText = "建议: 强力加注 (RAISE)";
+                elBanner.style.background = "#2ecc71"; // Green
+                elDetail.innerText = `正EV! 你的优势很大 (+${diff.toFixed(1)}%)，可以做大底池。`;
+            } else if (diff > 0) {
+                // Positive EV
+                elBanner.innerText = "建议: 跟注 (CALL)";
+                elBanner.style.background = "#27ae60"; // Darker Green
+                elDetail.innerText = `正EV! 长期来看是盈利的 (+${diff.toFixed(1)}%)。`;
+            } else if (diff > -5) {
+                // Slightly Negative EV (Implied Odds?)
+                elBanner.innerText = "建议: 边缘跟注 (MARGINAL)";
+                elBanner.style.background = "#f1c40f"; // Yellow
+                elBanner.style.color = "#000";
+                elDetail.innerText = `微弱劣势 (${diff.toFixed(1)}%)。如有后续潜在赔率可玩，否则小心。`;
+            } else {
+                // Negative EV
+                elBanner.innerText = "建议: 弃牌 (FOLD)";
+                elBanner.style.background = "#c0392b"; // Red
+                elBanner.style.color = "#fff";
+                elDetail.innerText = `负EV! 长期玩会亏损 (${diff.toFixed(1)}%)。除非你确信能诈唬。`;
+            }
+        }
+
+        // --- 3. UI Helpers ---
+
+        function initPicker() {
+            const container = document.getElementById('rank-picker');
+            container.innerHTML = '';
+            RANKS_STR.split('').forEach((r, i) => {
+                const btn = document.createElement('div');
+                btn.className = 'pick-btn';
+                btn.innerText = r;
+                btn.onclick = () => {
+                    tempRank = i;
+                    document.querySelectorAll('.pick-btn').forEach(b => b.classList.remove('selected'));
+                    btn.classList.add('selected');
+                };
+                container.appendChild(btn);
+            });
+        }
+        function openPicker(i) { activeSlot=i; tempRank=-1; document.querySelectorAll('.pick-btn').forEach(b=>b.classList.remove('selected')); document.getElementById('picker-modal').style.display='flex'; }
+        function closeModal(e) { if(e && e.target!==document.getElementById('picker-modal')) return; document.getElementById('picker-modal').style.display='none'; }
+        
+        function selectSuit(sIdx) {
+            if(tempRank===-1) return;
+            const val = sIdx*13 + tempRank;
+            if(cards.includes(val)) { alert("重复的牌!"); return; }
+            cards[activeSlot] = val;
+            render(); closeModal(); runCalculation();
+        }
+        function clearCurrentSlot() { cards[activeSlot]=-1; if(activeSlot>=2) for(let i=activeSlot+1;i<7;i++) cards[i]=-1; render(); closeModal(); runCalculation(); }
+        function resetAll() { cards.fill(-1); render(); document.getElementById('val-equity').innerText="--%"; document.getElementById('ai-suggestion').style.background="#333"; document.getElementById('ai-suggestion').innerText="等待输入..."; updateAdvice(); }
+
+        function render() {
+            cards.forEach((c, i) => {
+                const el = document.getElementById('slot-'+i);
+                if(c!==-1) {
+                    const r=c%13, s=(c/13)|0;
+                    const cc = (s===1||s===3)?'red':'black';
+                    el.className="card-slot filled";
+                    el.innerHTML=`<div class="rank ${cc}">${RANKS_STR[r]}</div><div class="suit ${cc}">${SUITS_STR[s]}</div>`;
+                } else { el.className="card-slot"; el.innerHTML="+"; }
+            });
+        }
+
+        initPicker();
+    </script>
+</body>
+</html>
